@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<link rel="apple-touch-icon" sizes="180x180" href="/car/icon/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/car/icon/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/car/icon/favicon-16x16.png">
+<link rel="manifest" href="/car/icon/site.webmanifest">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中继台控制与语音对讲系统</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            margin: 0;
+            padding: 20px;
+            max-width: 1000px;
+            margin: 0 auto;
+            background-image: url("/images/小春.jpg");
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            position: relative;
+            padding-left: 20px;
+            color: #222;
+        }
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 255, 255, 0.5);
+            z-index: -1;
+        }
+        .home-button {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 10px 20px;
+            background-color: #4285f4;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            z-index: 90;
+            text-decoration: none;
+            font-family: Arial, sans-serif;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            transition: background-color 0.2s;
+        }
+        .home-button:hover {
+            background-color: #3367d6;
+            transform: translateY(-1px);
+        }
+        .card {
+            background-color: rgba(255, 255, 255, 0.7);
+            padding: 30px;
+            border-radius: 8px;
+            margin-top: 40px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            backdrop-filter: blur(2px);
+        }
+        h1 {
+            color: #333;
+            border-bottom: 2px solid #4285f4;
+            padding-bottom: 12px;
+            margin-top: 0;
+        }
+        .status-box {
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 24px;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        .receiving {
+            background-color: #ff4444;
+            color: white;
+            box-shadow: 0 0 20px rgba(255,68,68,0.5);
+        }
+        .idle {
+            background-color: #4CAF50;
+            color: white;
+        }
+        .offline {
+            background-color: #9e9e9e;
+            color: white;
+        }
+        .transmit-timer {
+            text-align: center;
+            font-size: 20px;
+            margin: 10px 0;
+            padding: 10px;
+            background-color: rgba(255,255,255,0.5);
+            border-radius: 8px;
+            font-family: monospace;
+            letter-spacing: 2px;
+        }
+        .transmit-timer.active {
+            background-color: rgba(255,68,68,0.2);
+            color: #d32f2f;
+            font-weight: bold;
+        }
+        .talk-button {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            background-color: #4285f4;
+            color: white;
+            border: none;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 20px auto;
+            display: block;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            transition: all 0.2s;
+        }
+        .talk-button:active {
+            transform: scale(0.95);
+            background-color: #ea4335;
+            box-shadow: 0 0 30px #ea4335;
+        }
+        .talk-button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        .log-box {
+            background-color: rgba(0,0,0,0.05);
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 15px;
+            height: 250px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 14px;
+            margin-top: 20px;
+        }
+        .log-entry {
+            padding: 4px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .time {
+            color: #4285f4;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        .connection-status {
+            text-align: right;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+        .connected { color: #4CAF50; }
+        .disconnected { color: #ff4444; }
+        .mic-status {
+            text-align: center;
+            font-size: 14px;
+            margin: 5px 0;
+            color: #555;
+        }
+        .mic-status.error { color: #ff4444; }
+        @media (max-width: 600px) {
+            .talk-button { width: 150px; height: 150px; font-size: 20px; }
+            .status-box { font-size: 20px; }
+            .transmit-timer { font-size: 18px; }
+        }
+        
+        .about-image {
+            max-width: 100%;      /* 图片最大宽度不超过父容器 */
+            height: auto;         /* 高度自动，保持比例 */
+            display: block;       /* 让图片成为块级元素，便于居中 */
+            margin: 20px auto;    /* 上下边距20px，左右自动居中 */
+            border-radius: 5px;   /* 可选：加一点圆角 */
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1); /* 可选：轻微阴影 */
+        }
+    </style>
+</head>
+<body>
+    <button class="home-button" onclick="window.location.href='/'">返回主页</button>
+
+    <div class="card">
+        <h1>中继与对讲</h1>
+        
+        <div class="connection-status" id="connStatus">🔴 未连接</div>
+        <div class="status-box offline" id="statusBox">中继离线</div>
+        <div class="transmit-timer" id="transmitTimer">发射时长: 0.0 秒</div>
+        <div class="mic-status" id="micStatus">麦克风未启动</div>
+        
+        <button class="talk-button" id="talkBtn" 
+                onmousedown="startTalk()" 
+                onmouseup="stopTalk()"
+                ontouchstart="startTalk()" 
+                ontouchend="stopTalk()"
+                disabled>
+            按住说话
+        </button>
+
+        <h3>记录日志</h3>
+        <div class="log-box" id="log">
+            <div class="log-entry"><span class="time">[系统]</span> 等待连接...</div>
+        </div>
+
+        <div style="margin-top: 20px; padding: 10px; background-color: rgba(66,133,244,0.1); border-radius: 5px;">
+            <p><strong>使用说明：</strong></p>
+            <ul style="margin: 5px 0 0 20px;">
+                <li>绿色：中继空闲，红色：接收中，灰色：未连接</li>
+                <li>按住按钮实时录音并发送，松开结束</li>
+                <li>其他人说话时你会听到声音</li>
+                <li>第一次点击按钮会请求麦克风权限</li>
+                <li>本功能不实名、无需登录，使用时请自觉喵❤️</li>
+            </ul>
+        </div>
+                <div style="margin-top: 20px; padding: 10px; border-radius: 5px;">
+            <p><strong>红红火火恍恍惚惚哈哈哈哈哈哈</strong></p>
+        </div>
+        <img src="/images/TEST.jpg" alt="移动1" class="about-image">
+    </div>
+
+    <script>
+        // ---------- 配置 ----------
+        const WS_URL = 'wss://311270.xyz/ws';  
+
+        // ---------- DOM 引用 ----------
+        const statusBox = document.getElementById('statusBox');
+        const connStatus = document.getElementById('connStatus');
+        const talkBtn = document.getElementById('talkBtn');
+        const logDiv = document.getElementById('log');
+        const transmitTimer = document.getElementById('transmitTimer');
+        const micStatus = document.getElementById('micStatus');
+
+        // ---------- WebSocket 相关 ----------
+        let ws = null;
+        let reconnectTimer = null;
+
+        // ---------- 音频相关 ----------
+        let audioContext = null;
+        let mediaStream = null;
+        let sourceNode = null;
+        let scriptNode = null;
+        let isMicReady = false;
+        let isTalking = false;              // 是否正在按住说话
+        let transmitStartTime = null;       // 发射开始时间（用于计时）
+        let transmitTimerInterval = null;
+
+        // 音频参数：16kHz 单声道 16-bit PCM
+        const SAMPLE_RATE = 16000;
+        const FRAME_SIZE = 1024;            // 每帧采样点数，约 64ms
+
+        // ---------- 初始化连接 ----------
+        function connect() {
+            if (ws) ws.close();
+            ws = new WebSocket(WS_URL);
+            
+            ws.binaryType = 'arraybuffer';   // 接收二进制音频数据
+
+            ws.onopen = () => {
+                updateConnectionStatus(true);
+                addLog('已连接到中继服务器');
+                statusBox.className = 'status-box idle';
+                statusBox.innerHTML = '中继空闲';
+                talkBtn.disabled = false;
+                ws.send(JSON.stringify({ type: 'register', client: 'web_repeater' }));
+                // 尝试初始化麦克风（如果未初始化）
+                if (!isMicReady) initMicrophone();
+            };
+
+            ws.onclose = () => {
+                updateConnectionStatus(false);
+                addLog('与服务器断开连接');
+                statusBox.className = 'status-box offline';
+                statusBox.innerHTML = '中继离线';
+                talkBtn.disabled = true;
+                stopTransmitTimer();
+                if (transmitTimer) transmitTimer.innerHTML = '发射时长: 0.0 秒';
+                if (reconnectTimer) clearTimeout(reconnectTimer);
+                reconnectTimer = setTimeout(connect, 3000);
+            };
+
+            ws.onerror = (err) => {
+                addLog('连接错误');
+            };
+
+            ws.onmessage = (event) => {
+                // 判断数据类型：二进制音频 vs 文本控制消息
+                if (event.data instanceof ArrayBuffer) {
+                    // 收到音频数据，播放
+                    playAudioData(event.data);
+                    return;
+                }
+                // 文本消息
+                try {
+                    const data = JSON.parse(event.data);
+                    //console.log('收到文本:', data);
+                    if (data.type === 'receiving') {
+                        if (data.status) {
+                            statusBox.className = 'status-box receiving';
+                            statusBox.innerHTML = '接收中';
+                            addLog('开始接收', 'receive_start');
+                        } else {
+                            statusBox.className = 'status-box idle';
+                            statusBox.innerHTML = '中继空闲';
+                            addLog('接收结束', 'receive_end');
+                        }
+                    } else if (data.type === 'status') {
+                        addLog(`当前状态: ${data.data.isReceiving ? '接收中' : '空闲'}`);
+                    }
+                } catch (e) {
+                    console.warn('非JSON文本:', event.data);
+                }
+            };
+        }
+
+        // ---------- 麦克风初始化 ----------
+        async function initMicrophone() {
+            try {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    throw new Error('浏览器不支持 getUserMedia');
+                }
+                mediaStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+                audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: SAMPLE_RATE });
+                const source = audioContext.createMediaStreamSource(mediaStream);
+                sourceNode = source;
+                const script = audioContext.createScriptProcessor(FRAME_SIZE, 1, 1);
+                scriptNode = script;
+                source.connect(script);
+                script.connect(audioContext.destination); 
+                const gainNode = audioContext.createGain();
+                gainNode.gain.value = 0;
+                script.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                // 实际监听通过接收远端音频
+                script.onaudioprocess = (e) => {
+                    if (!isTalking) return;
+                    const input = e.inputBuffer.getChannelData(0); // Float32Array
+                    // 转换为 16-bit PCM 并发送
+                    const pcm = floatTo16BitPCM(input);
+                    // 构造二进制帧：采样率 (uint32) + 数据长度 (uint32) + PCM数据
+                    const header = new ArrayBuffer(8);
+                    const view = new DataView(header);
+                    view.setUint32(0, audioContext.sampleRate, true); // 小端
+                    view.setUint32(4, pcm.byteLength, true);
+                    const frame = new Uint8Array(header.byteLength + pcm.byteLength);
+                    frame.set(new Uint8Array(header), 0);
+                    frame.set(new Uint8Array(pcm), 8);
+                    // 发送二进制
+                    if (ws && ws.readyState === WebSocket.OPEN) {
+                        ws.send(frame.buffer);
+                    }
+                };
+
+                isMicReady = true;
+                micStatus.textContent = '麦克风已就绪！';
+                micStatus.className = 'mic-status';
+                addLog('麦克风初始化成功！');
+            } catch (err) {
+                console.error('麦克风初始化失败:', err);
+                micStatus.textContent = '麦克风初始化失败: ' + err.message;
+                micStatus.className = 'mic-status error';
+                talkBtn.disabled = true;
+                addLog('麦克风初始化失败');
+            }
+        }
+
+        // 工具：Float32 转 16-bit PCM (Int16)
+        function floatTo16BitPCM(float32Array) {
+            const len = float32Array.length;
+            const buffer = new ArrayBuffer(len * 2);
+            const view = new DataView(buffer);
+            for (let i = 0; i < len; i++) {
+                let s = Math.max(-1, Math.min(1, float32Array[i]));
+                view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+            }
+            return buffer;
+        }
+
+        // 工具：16-bit PCM 转 Float32 (用于播放)
+        function pcm16ToFloat32(buffer) {
+            const len = buffer.byteLength / 2;
+            const floatArray = new Float32Array(len);
+            const view = new DataView(buffer);
+            for (let i = 0; i < len; i++) {
+                const val = view.getInt16(i * 2, true);
+                floatArray[i] = val / (val < 0 ? 0x8000 : 0x7FFF);
+            }
+            return floatArray;
+        }
+
+        // ---------- 播放接收到的音频 ----------
+        function playAudioData(arrayBuffer) {
+            if (!audioContext) {
+                // 如果尚未初始化，先初始化（但可能没有麦克风权限也能播放）
+                if (!audioContext) {
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+            // 解析头部：采样率 + 数据长度
+            if (arrayBuffer.byteLength < 8) return;
+            const header = arrayBuffer.slice(0, 8);
+            const view = new DataView(header);
+            const sampleRate = view.getUint32(0, true);
+            const dataLen = view.getUint32(4, true);
+            if (dataLen !== arrayBuffer.byteLength - 8) return; // 校验
+            const pcmBuffer = arrayBuffer.slice(8);
+            // 转换为 Float32
+            const floatData = pcm16ToFloat32(pcmBuffer);
+            // 创建 AudioBuffer
+            const audioBuffer = audioContext.createBuffer(1, floatData.length, sampleRate);
+            audioBuffer.getChannelData(0).set(floatData);
+            // 播放
+            const source = audioContext.createBufferSource();
+            source.buffer = audioBuffer;
+            source.connect(audioContext.destination);
+            source.start();
+        }
+
+        // ---------- 开始/停止发射 ----------
+        function startTalk() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                addLog('未连接到服务器');
+                return;
+            }
+            if (!isMicReady) {
+                addLog('麦克风未就绪，尝试初始化...');
+                initMicrophone().then(() => {
+                    if (isMicReady) startTalk();
+                });
+                return;
+            }
+            // 恢复 AudioContext（如果被挂起）
+            if (audioContext && audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+            isTalking = true;
+            transmitStartTime = new Date();
+            startTransmitTimer();
+
+            // 发送文本控制消息：开始发射
+            ws.send(JSON.stringify({ type: 'ptt_request', action: 'start' }));
+            addLog('开始发射', 'transmit_start');
+            statusBox.className = 'status-box receiving';
+            statusBox.innerHTML = '发射中（你）';
+        }
+
+        function stopTalk() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            isTalking = false;
+            stopTransmitTimer();
+            if (transmitStartTime) {
+                const duration = (new Date() - transmitStartTime) / 1000;
+                addLog(`发射结束 - 持续 ${duration.toFixed(1)} 秒`, 'transmit_end', duration);
+                transmitStartTime = null;
+            } else {
+                addLog('发射结束', 'transmit_end');
+            }
+            if (transmitTimer) {
+                transmitTimer.innerHTML = '发射时长: 0.0 秒';
+                transmitTimer.className = 'transmit-timer';
+            }
+            ws.send(JSON.stringify({ type: 'ptt_request', action: 'stop' }));
+            statusBox.className = 'status-box idle';
+            statusBox.innerHTML = '中继空闲';
+        }
+
+        // ---------- 计时器 ----------
+        function startTransmitTimer() {
+            if (transmitTimerInterval) clearInterval(transmitTimerInterval);
+            if (transmitTimer) transmitTimer.className = 'transmit-timer active';
+            transmitTimerInterval = setInterval(() => {
+                if (transmitStartTime && transmitTimer) {
+                    const duration = (new Date() - transmitStartTime) / 1000;
+                    transmitTimer.innerHTML = `发射时长: ${duration.toFixed(1)} 秒`;
+                }
+            }, 100);
+        }
+
+        function stopTransmitTimer() {
+            if (transmitTimerInterval) {
+                clearInterval(transmitTimerInterval);
+                transmitTimerInterval = null;
+            }
+        }
+
+        // ---------- 更新连接状态 ----------
+        function updateConnectionStatus(isConnected) {
+            if (isConnected) {
+                connStatus.innerHTML = '已连接';
+                connStatus.className = 'connection-status connected';
+            } else {
+                connStatus.innerHTML = '未连接';
+                connStatus.className = 'connection-status disconnected';
+            }
+        }
+
+        // ---------- 日志 ----------
+        function addLog(msg, type, duration) {
+            const time = new Date().toLocaleTimeString();
+            let displayMsg = msg;
+            if (type === 'transmit_start') displayMsg = `[${time}] 开始发射`;
+            else if (type === 'transmit_end') {
+                displayMsg = duration ? `[${time}] 发射结束 - 持续 ${duration.toFixed(1)} 秒` : `[${time}] 发射结束`;
+            } else if (type === 'receive_start') displayMsg = `[${time}] 开始接收`;
+            else if (type === 'receive_end') {
+                displayMsg = duration ? `[${time}] 接收结束 - 持续 ${duration.toFixed(1)} 秒` : `[${time}] 接收结束`;
+            } else {
+                displayMsg = `[${time}] ${msg}`;
+            }
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.textContent = displayMsg;
+            logDiv.insertBefore(entry, logDiv.firstChild);
+            while (logDiv.children.length > 20) logDiv.removeChild(logDiv.lastChild);
+        }
+
+        // ---------- 启动 ----------
+        window.onload = () => {
+            connect();
+            const talkBtn = document.getElementById('talkBtn');
+
+// 鼠标事件
+talkBtn.addEventListener('mousedown', (e) => {
+    e.preventDefault(); // 防止选中文本等
+    startTalk();
+});
+talkBtn.addEventListener('mouseup', (e) => {
+    e.preventDefault();
+    stopTalk();
+});
+
+
+// 触摸事件（移动端）
+talkBtn.addEventListener('touchstart', (e) => {
+    e.preventDefault(); // 阻止长按菜单
+    startTalk();
+}, { passive: false }); // 必须显式声明 passive: false 才能调用 preventDefault
+
+talkBtn.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    stopTalk();
+}, { passive: false });
+
+talkBtn.addEventListener('touchcancel', (e) => {
+    // 当触摸被系统取消时（如弹出系统菜单），也应停止
+    e.preventDefault();
+    if (isTalking) stopTalk();
+}, { passive: false });
+        };
+
+        window.onbeforeunload = () => {
+            if (ws) ws.close();
+            if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
+            if (audioContext) audioContext.close();
+            stopTransmitTimer();
+        };
+    </script>
+</body>
+</html>
